@@ -2,12 +2,15 @@ import os
 import numpy as np
 import argparse
 import torch
+import ast
 
 from utils import utils
 from data_builder import build_tags
 from data_builder import data_loader
 from predictor import inference
 from data_builder import read_landsat, data_methods
+
+
 
 REWRITE = True
 
@@ -24,9 +27,11 @@ def main():
     Arguments:
         expname (str): Experiment name to specify the config file, e.g. exp101
         gpu_id (int; OPTIONAL): GPU device ID (number)
+        inference_region ("list or dict";OPTIONAL): override inference region from config file
+        inference_years ("list" ;OPTIONAL): override inference year(s) from config file
 
     Example:
-        python oracle.py exp101 0
+        python oracle.py exp101 0 
     """
 
     # print(f"python version = {sys.version}")
@@ -43,6 +48,11 @@ def main():
         nargs="?",
         default="0",
     )
+    
+    # Add optional arguments
+    parser.add_argument('inference_region', type=str, nargs='?', default=None, help='Region for inference (list or dict - in "quotes")')
+    parser.add_argument('inference_years', type=str, nargs='?', default=None, help='Years for inference (list) - in "quotes"')
+
     args = parser.parse_args()
 
     # SET config
@@ -50,6 +60,21 @@ def main():
     config["mode"] = "inference"
     config["device_id"] = args.gpu_id
 
+    # Convert string arguments to appropriate types using ast.literal_eval, if provided
+    if args.inference_region is not None:
+        try:
+            config["data"]["inference_region"] = ast.literal_eval(args.inference_region)
+        except (ValueError, SyntaxError) as e:
+            raise ValueError(f"Invalid input for inference_region: {e}")
+
+    if args.inference_years is not None:
+        try:
+            config["data"]["inference_years"] = ast.literal_eval(args.inference_years)
+        except (ValueError, SyntaxError) as e:
+            raise ValueError(f"Invalid input for inference_years: {e}")
+
+    print(args.expname)
+    
     # GET THE DATA
     lats_lons_dict = data_methods.get_lats_lons_list(
         region=config["data"]["inference_region"], tile_len_deg=config["tile_len_deg"]
